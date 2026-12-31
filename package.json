@@ -1,0 +1,21 @@
+{
+  "name": "saltfire",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SALTFIRE - drive, fly, sail and explore a volcanic island city: an original open-world adventure for the browser, built with three.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@fontsource/barlow-semi-condensed": "^6.0.1",
+    "@fontsource/big-shoulders": "^6.0.3",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

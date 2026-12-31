@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<title>Saltfire</title>
+<meta name="claude:search" content="Saltfire is a 3D open-world adventure game set on a volcanic island city, played in the browser on a computer or an iPad, with keyboard and mouse, a gamepad or touch. Players drive cars and a monster truck, fly planes and a helicopter, sail speedboats, follow a story of nine jobs, or roam free to find postcards, treasure chests and lost cats. It uses real recorded sounds and is gentle on the battery. It is a bright, sunny low-poly city sandbox made to suit children, with easy missions.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Saltfire">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="description" content="Saltfire: drive, fly, sail and explore a volcanic island city. An original open-world adventure that runs in the browser.">
+<meta name="theme-color" content="#071013">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23071013'/%3E%3Cpath d='M16 4c1.500 6 8 9 8 16a8 8.500 0 0 1-16 0c0-5 3-7 3.500-11 2.500 1.500 3.500 3.500 3.500 5.500C16.500 12 17 8 16 4z' fill='%23ff6b35'/%3E%3Cpath d='M16 18c1 2.500 3.500 3.500 3.500 6a3.500 3.500 0 0 1-7 0c0-2.200 1.500-3 2-4.500.8.700 1.300 1.500 1.500 2z' fill='%23ffe08a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/src/ui/style.css">
+<style>html,body{margin:0;background:#071013}</style>
+<script>
+  /* Before the first picture: larger letters for fingers, the whole screen when an iPad starts the game from its icon, and no app papers for a page opened from a disk. */
+  (() => { const n = navigator, c = document.documentElement.classList; if (/iPhone|iPad|iPod|Android/i.test(n.userAgent) || (/Macintosh/.test(n.userAgent) && n.maxTouchPoints > 1)) c.add('slate'); if (n.standalone === true) c.add('alone'); if (location.protocol === 'file:') document.querySelector('link[rel=manifest]')?.remove(); })();
+</script>
+</head>
+<body>
+<canvas id="view" tabindex="-1"></canvas>
+<div id="ui"></div>
+<div id="load"><div><div class="logo"><span>SALT</span><span>FIRE</span></div><div class="track"><i></i></div><p>Unlocking the yard</p></div></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
