@@ -30,7 +30,7 @@ export function* buildWorld(scene) {
   yield 'Filling the sea'; w.water = new Water(scene, heightTexture()); w.sky = new Sky(scene); w.landmarks = new Landmarks(scene);
   let mend = 0;
   w.update = (dt, cam) => {
-    U.uTime.value += dt; w.sky.update(dt, G.renderer); w.water.update(cam, w.sky); updateSignals(dt); updateProps(cam.position, w.detail ?? 1); w.landmarks.update(dt, cam); flushLampMap();
+    U.uTime.value += dt; w.sky.update(dt, G.renderer); w.water.update(cam, w.sky); updateSignals(dt); updateProps(cam.position, w.detail ?? 1, false, w.shade ?? 1); w.landmarks.update(dt, cam); flushLampMap();
     if ((mend += dt) > 5) { mend = 0; mendProps(cam.position.x, cam.position.z); }
   };
   updateProps(new THREE.Vector3(), 1, true); settle(w.city, w.wonders, w.terrain);

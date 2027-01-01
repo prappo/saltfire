@@ -19,6 +19,16 @@ export const U = {
   uPrev: { value: null }, uPVP: { value: new THREE.Matrix4() }, uSSR: { value: 0 },
 };
 
+/**
+ * The light way of drawing, for tablets and modest computers: one look at the
+ * shadow map instead of five, flat rooms behind the windows, no mirror images.
+ * Materials made by `patch` are translated anew when it changes.
+ */
+export const Lite = {
+  on: false, seen: new Set(),
+  set(on) { if (on === this.on) return; this.on = on; if (U.uNoise.value) { U.uNoise.value.anisotropy = on ? 1 : 4; U.uNoise.value.needsUpdate = true; } for (const m of this.seen) m.needsUpdate = true; },
+};
+
 /** A picture that never changes: once the graphics chip has it, the page gives up the canvas it was painted on. */
 export function drawnOnce(t) { t.onUpdate = () => { t.onUpdate = null; t.image.width = t.image.height = 1; }; return t; }
 
@@ -134,15 +144,15 @@ vec3 sfDyn( vec3 wp, vec3 n ) {
  */
 export function patch(mat, o = {}) {
   mat.fog = false;
-  const { key = 'base', vPars = '', vPos = '', vMain = '', fPars = '', fColor = '', fNormal = '', fLights = '', fEnd = '', uniforms = {}, wet = 0, fade = false, noLamp = false } = o;
-  mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, U, uniforms);
+  const { key = 'base', vPars = '', vPos = '', vMain = '', fPars = '', fColor = '', fNormal = '', fLights = '', fEnd = '', uniforms = {}, wet: puddles = 0, fade = false, noLamp = false } = o;
+  Lite.seen.add(mat); mat.onBeforeCompile = (s) => {
+    const wet = Lite.on ? 0 : puddles; Object.assign(s.uniforms, U, uniforms);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\n' + V_PARS + vPars)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vPos)
       .replace('#include <project_vertex>', '#include <project_vertex>\n' + V_WP + vMain);
     let f = s.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + F_PARS + (wet ? SSR_GLSL : '') + fPars)
+      .replace('#include <common>', '#include <common>\n' + (Lite.on ? '#define SF_LITE\n' : '') + F_PARS + (wet ? SSR_GLSL : '') + fPars)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float sfR = -1.0, sfM = -1.0; vec3 sfE = vec3( 0.0 );
         ${fColor}`)
@@ -152,7 +162,7 @@ export function patch(mat, o = {}) {
         vec3 sfWN = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );
         ${fNormal}
         if ( uAsh > 0.001 ) { float ab = uAsh * smoothstep( 0.3, 0.85, sfWN.y ) * smoothstep( 0.62 - uAsh * 0.5, 0.86 - uAsh * 0.4, texture2D( uNoise, vWP.xz * 0.043 ).r * 0.65 + texture2D( uNoise, vWP.xz * 0.37 ).r * 0.35 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.4, 0.385, 0.37 ), ab * 0.88 ); roughnessFactor = mix( roughnessFactor, 1.0, ab ); metalnessFactor *= 1.0 - ab; }
-        ${wet ? `{ float up = smoothstep( 0.6, 0.95, sfWN.y ) * uWet * ${wet.toFixed(2)};
+        ${puddles ? `if ( uWet > 0.002 ) { float up = smoothstep( 0.6, 0.95, sfWN.y ) * uWet * ${puddles.toFixed(2)};
           float pud = smoothstep( 0.42, 0.62, texture2D( uNoise, vWP.xz * 0.021 ).r + uWet * 0.12 );
           diffuseColor.rgb *= mix( 1.0, 0.42, up ); roughnessFactor = mix( roughnessFactor, mix( 0.3, 0.04, pud ), up ); }` : ''}`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n' + fLights)
@@ -175,7 +185,7 @@ export function patch(mat, o = {}) {
       : `${fEnd} gl_FragColor.rgb = sfFog( gl_FragColor.rgb, vWP );`);
     s.fragmentShader = f;
   };
-  mat.customProgramCacheKey = () => 'sf:' + key + (mat.isMeshPhysicalMaterial ? 'P' : '') + (fade ? 'F' : '');
+  mat.customProgramCacheKey = () => 'sf:' + key + (mat.isMeshPhysicalMaterial ? 'P' : '') + (fade ? 'F' : '') + (Lite.on ? 'L' : '');
   return mat;
 }
 
@@ -274,7 +284,7 @@ if ( st < 0.5 ) {
   vec3 roomC = mix( vec3( 0.55, 0.42, 0.3 ), vec3( 0.4, 0.46, 0.5 ), id2 );
   vec3 lampC = shop ? mix( vec3( 1.0, 0.8, 0.55 ), vec3( 0.8, 0.95, 1.0 ), id2 ) : mix( vec3( 1.0, 0.66, 0.34 ), vec3( 0.85, 0.92, 1.0 ), step( 0.72, id2 ) );
   vec3 room = roomC * 0.5; float bright = 0.55;
-  #ifdef SF_ROOMS
+  #if defined( SF_ROOMS ) && ! defined( SF_LITE )
   if ( far < 0.16 ) {
     float D = shop ? 7.0 : 4.2; vec3 ro = vec3( hit, 0.0 ), sz = vec3( bw, fh, D );
     vec3 sv = step( 0.0, v ), tm = ( sv * sz - ro ) / mix( min( v, vec3( -1e-3 ) ), max( v, vec3( 1e-3 ) ), sv ); float t = min( tm.x, min( tm.y, tm.z ) ); vec3 h = ro + v * t;

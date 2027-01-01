@@ -22,6 +22,21 @@ export function shadeMap(w, h, hardware) {
   const m = new THREE.WebGLRenderTarget(w, h, { format: THREE.RedFormat, generateMipmaps: false }), d = (m.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedShortType)); d.format = THREE.DepthFormat; d.compareFunction = hardware ? THREE.LessEqualCompare : null; d.minFilter = d.magFilter = hardware ? THREE.LinearFilter : THREE.NearestFilter; d.name = 'shadows'; return m;
 }
 
+// The light way, for tablets: pick one of the two maps and look once, where the chip blends four neighbours by itself.
+{
+  const C = THREE.ShaderChunk, f = C.shadowmap_pars_fragment, head = 'vec4 shadowWorldPosition = vec4( vSunShadowWorldPosition.xyz', a = f.indexOf(head), b = f.indexOf('return shadow;', a);
+  if (a > 0) C.shadowmap_pars_fragment = `${f.slice(0, a)}
+    #if defined( SF_LITE ) && defined( SHADOWMAP_TYPE_PCF )
+      float z = vSunShadowWorldPosition.w; if ( z > sunShadowCascade[ 1 ].y ) return 1.0;
+      vec4 P = vec4( vSunShadowWorldPosition.xyz + vSunShadowWorldNormal * sunLightShadows[ 0 ].shadowNormalBias, 1.0 ); bool near = z < sunShadowCascade[ 0 ].y;
+      vec3 q = near ? ( sunShadowMatrix[ 0 ] * P ).xyz : ( sunShadowMatrix[ 1 ] * P ).xyz; q.z += sunLightShadows[ 0 ].shadowBias;
+      float s = texture( shadowMap, q ); return near ? s : mix( s, 1.0, smoothstep( sunShadowCascade[ 1 ].z, sunShadowCascade[ 1 ].y, z ) );
+    #else
+    ${f.slice(a, b)}return shadow;
+    #endif
+${f.slice(b + 'return shadow;'.length)}`;
+}
+
 // the comparison by hand: nine neighbours, each counting for as much of it as lies within one dot of this point
 {
   const C = THREE.ShaderChunk, from = C.shadowmap_pars_fragment.indexOf('float depth = textureLod( shadowMap, shadowCoord.xy, 0.0 ).r;'), end = '#endif', to = C.shadowmap_pars_fragment.indexOf(end, from) + end.length;

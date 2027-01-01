@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { SunLightShadow } from 'three/addons/lights/SunLightShadow.js';
-import { U } from './materials.js';
+import { U, Lite } from './materials.js';
 import { shadeMap } from './shade.js';
 import { G } from '../core/ctx.js';
 import { lerp, clamp, smooth, damp, Geo } from '../core/util.js';
@@ -92,6 +92,8 @@ const _ember = new THREE.Color(1, 0.4, 0.15), _m = new THREE.Matrix4(), _dir = n
  */
 class StreetShadow extends SunLightShadow {
   constructor() { super(); this.near = 46; this.reach = 430; this.casters = 330; }
+  /** The light way stops drawing shadows sooner. */
+  lite(on) { this.near = on ? 34 : 46; this.reach = on ? 170 : 430; this.casters = on ? 260 : 330; }
   updateMatrices(light, view) {
     if (!view) return;
     const inset = Math.min(0.25, (Math.ceil(this.radius) + 1) / this.mapSize.x), res = this.mapSize.x * (1 - 2 * inset);
@@ -150,7 +152,7 @@ export class Sky {
 
   refreshEnv(renderer) {
     this.pmrem ||= new THREE.PMREMGenerator(renderer);
-    const old = this.env; this.env = this.pmrem.fromScene(this.envScene, 0.01, 0.1, 200);
+    const old = this.env; this.env = this.pmrem.fromScene(this.envScene, Lite.on ? 0 : 0.01, 0.1, 200);
     this.scene.environment = this.env.texture; if (old) old.dispose(); this.lastEnv = this.hour;
   }
 
@@ -201,6 +203,6 @@ export class Sky {
     this.exposure = k[10]; this.flash = damp(this.flash, 0, 9, dt);
     this.envMat.color.setRGB(...mix3(k[2], k[7], 0.65)).multiplyScalar(lerp(0.3, 0.5, day));
     const drift = Math.abs(((this.hour - this.lastEnv + 36) % 24) - 12);
-    if (renderer && (drift > 0.3 || this.dirtyEnv)) { this.dirtyEnv = false; this.refreshEnv(renderer); }
+    if (renderer && (drift > (Lite.on ? 1 : 0.3) || this.dirtyEnv) /* made in one go, so the light way makes it seldom */) { this.dirtyEnv = false; this.refreshEnv(renderer); }
   }
 }

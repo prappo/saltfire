@@ -2,9 +2,10 @@ import { G, bus } from '../core/ctx.js';
 import { angleDelta, clamp, damp, money, smooth } from '../core/util.js';
 import { districtAt, NAMES_X, NAMES_Z, XS, ZS, blockAt } from '../world/layout.js';
 import { nearestEdge, route } from '../world/roads.js';
-import { U } from '../gfx/materials.js';
+import { U, Lite } from '../gfx/materials.js';
 import { GUNS, GUN_IDS } from '../game/guns.js';
 import { Chart, glyph } from './chart.js';
+import { icon } from './icons.js';
 
 export const el = (tag, cls, html, to) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; to?.append(e); return e; };
 export const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
@@ -12,10 +13,10 @@ const FLARE = '<svg viewBox="0 0 18 24"><path d="M9 1c1.200 4 6.500 6.600 6.500 
 export const SPEAK = { Kai: '#ffc24a', Teo: '#f0a87c', Bats: '#c9a0ff', Crane: '#8db8ff', Thorne: '#ff9a6b', Dolly: '#ff9cbb', Eel: '#5fd6c4', 'Sister Marlow': '#9dffd6', 'DJ Fumarole': '#ff8a4a', 'Inês': '#ffd9b0' };
 
 /** The controls in hand, in words, for help texts. */
-const kb = (...a) => a.map((x) => `<kbd>${x}</kbd>`).join(' '), WAYS = {
+const kb = (...a) => a.map((x) => `<kbd>${x}</kbd>`).join(' '), tb = (w) => `<kbd class="pic">${icon(w)}</kbd>`, WAYS = {
   keys: { go: kb('W'), slow: kb('S'), turn: `${kb('A', 'D')} to turn`, up: kb('Space'), down: kb('Shift'), walk: `${kb('W', 'A', 'S', 'D')} to walk, the mouse to look round. Hold ${kb('Shift')} to run.`, drive: `${kb('W')} and ${kb('S')} are the pedals, ${kb('A')} and ${kb('D')} the wheel. ${kb('Space')} is the handbrake.`, tilt: `${kb('W')} and ${kb('S')} tip the nose, ${kb('A')} and ${kb('D')} turn.`, trick: `hold ${kb('Space')} and press ${kb('W', 'A', 'S', 'D')}` },
   pad: { go: kb('RT'), slow: kb('LT'), turn: `${kb('Left stick')} to turn`, up: kb('X'), down: kb('A'), walk: `The left stick walks, the right stick looks round. Hold ${kb('A')} to run.`, drive: `${kb('RT')} and ${kb('LT')} are the pedals, the left stick is the wheel. ${kb('X')} is the handbrake.`, tilt: 'The left stick tips the nose and turns.', trick: `hold ${kb('X')} and push the left stick` },
-  touch: { go: kb('Stick up'), slow: kb('Stick down'), turn: `${kb('Stick sideways')} to turn`, up: kb('Climb'), down: kb('Sink'), walk: 'The stick walks. Push it all the way to run. Slide a finger on the right to look round.', drive: `${kb('Gas')} and ${kb('Brake')} are the pedals, the stick is the wheel. ${kb('Drift')} is the handbrake.`, tilt: 'The stick tips the nose and turns.', trick: `hold ${kb('Drift')} and push the stick` },
+  touch: { go: tb('Stick up'), slow: tb('Stick down'), turn: `${tb('Stick sideways')} to turn`, up: tb('Climb'), down: tb('Sink'), walk: 'The stick walks. Push it all the way to run. Slide a finger on the right to look round.', drive: `${tb('Gas')} goes, ${tb('Brake')} stops, the stick is the wheel. ${tb('Drift')} is the handbrake.`, tilt: 'The stick tips the nose and turns.', trick: `hold ${tb('Drift')} and push the stick` },
 };
 const ONSCREEN = { fire: 'fire', aim: 'aim', jump: 'jump', enter: 'enter', use: 'use', wheel: 'gun', camera: 'gun', radio: 'radio', reload: 'radio', crouch: 'radio', lights: 'lamp' };
 const KEYNAME = { enter: 'F', use: 'E', wheel: 'Tab', map: 'M', jump: 'Space', sprint: 'Shift', confirm: 'Enter', skip: 'T', grab: 'G', radio: 'Q', lights: 'H', crouch: 'C', fire: 'Left mouse', aim: 'Right mouse', reload: 'R', camera: 'V', melee: 'X', pause: 'Esc', up: 'W', down: 'S', left: 'A', right: 'D' }, PADS = { up: 'Stick up', down: 'Stick down', left: 'Stick left', right: 'Stick right', enter: 'Y', use: 'RB', wheel: 'LB', map: 'D-pad up', jump: 'X', sprint: 'A', confirm: 'A', skip: 'A', grab: 'D-pad right', radio: 'D-pad left', lights: 'D-pad down', crouch: 'L3', fire: 'RT', aim: 'LT', reload: 'B', camera: 'Select', melee: 'RT', pause: 'Start' }, TAPS = { up: 'Stick up', down: 'Stick down', left: 'Stick left', right: 'Stick right', enter: 'Get in', use: 'Use', wheel: 'Weapon', map: 'Menu', jump: 'Jump', confirm: 'Tap', skip: 'Tap', fire: 'Fire', aim: 'Aim', camera: 'Camera', radio: 'Radio', reload: 'Reload', sprint: 'Stick all the way', crouch: 'Creep', grab: 'Tap', lights: 'Lights' };
@@ -46,7 +47,7 @@ export class Hud {
   help(t, secs = 7) { this.tip.innerHTML = t.replace(/^((?:<[^>]+>)*)([a-z])/, (_, a, b) => a + b.toUpperCase()); this.tip.classList.add('on'); this.tipT = secs; }
   /** The right button name for whatever is being used to play. */
   /** The name of a control on whatever he is playing with. On a touch screen that is the button showing right now. */
-  key(a) { const I = G.input; if (I.usingTouch && !I.usingPad) { const s = G.touch?.names()[ONSCREEN[a]]; if (s) return `<kbd data-k="${a}">${s}</kbd>`; } const m = I.usingPad ? PADS : I.usingTouch ? TAPS : KEYNAME; return `<kbd data-k="${a}">${m[a] || KEYNAME[a] || a}</kbd>`; }
+  key(a) { const I = G.input; if (I.usingTouch && !I.usingPad) { const s = G.touch?.names()[ONSCREEN[a]]; const w = s || TAPS[a], p = icon(w, G.player?.weapon); if (w) return `<kbd${p ? ' class="pic"' : ''} data-k="${a}">${p || w}</kbd>`; } const m = I.usingPad ? PADS : I.usingTouch ? TAPS : KEYNAME; return `<kbd data-k="${a}">${m[a] || KEYNAME[a] || a}</kbd>`; }
   /** Contextual prompt; call every frame it applies. */
   get ways() { const I = G.input; return WAYS[I.usingPad ? 'pad' : I.usingTouch ? 'touch' : 'keys']; }
   /** Shown for this frame. Two things on the same button: the first to ask is the one that answers. */
@@ -102,7 +103,7 @@ export class Hud {
   /* ---------------------------------------------------------------- frame */
 
   update(dt) {
-    this.t += dt; const P = G.player, v = P.veh, T = (k, e, c = 'on') => { if (this[k] > 0 && (this[k] -= dt) <= 0) e.classList.remove(c); }; T('tipT', this.tip); T('dialT', this.dial); T('chgT', this.chg); T('cardT', this.cardE); if (this.postT > 0 && (this.postT -= dt) <= 0.5) { this.postE.classList.remove('on'); if (this.postT <= 0) this.deliver(); } if (this.subT > 0 && (this.subT -= dt) <= 0) { this.subE.classList.remove('on'); this.story = false; } this.wheelTick(); this.guide(dt); if ((this.rt = (this.rt || 0) - dt) <= 0) { this.rt = 1 / 40; this.radar(1 / 40); }
+    this.t += dt; const P = G.player, v = P.veh, T = (k, e, c = 'on') => { if (this[k] > 0 && (this[k] -= dt) <= 0) e.classList.remove(c); }; T('tipT', this.tip); T('dialT', this.dial); T('chgT', this.chg); T('cardT', this.cardE); if (this.postT > 0 && (this.postT -= dt) <= 0.5) { this.postE.classList.remove('on'); if (this.postT <= 0) this.deliver(); } if (this.subT > 0 && (this.subT -= dt) <= 0) { this.subE.classList.remove('on'); this.story = false; } this.wheelTick(); this.guide(dt); if ((this.rt = (this.rt || 0) - dt) <= 0) { const r = (this.rt = Lite.on ? 1 / 16 : 1 / 40); this.radar(r); }
     // health and armour run up either side of the porthole
     if (this.hpS !== (P.hp | 0)) { this.hpS = P.hp | 0; this.hpArc.style.strokeDashoffset = 100 - clamp(P.hp / P.maxHp) * 100; this.ring.setAttribute('class', 'g' + (P.hp < 28 ? ' low' : '')); } if (this.arS !== (P.armour | 0)) { this.arS = P.armour | 0; this.arArc.style.strokeDashoffset = 100 - clamp(P.armour / 100) * 100; }
     if (this.cashV !== G.stats.money) { const d = G.stats.money - this.cashV; this.cashV = Math.abs(d) < 1 ? G.stats.money : this.cashV + d * Math.min(1, dt * 7) + Math.sign(d) * Math.min(Math.abs(d), dt * 20); this.cash.className = 'cash ' + (d > 0 ? 'up' : 'dn'); } else if (this.cash.className !== 'cash') this.cash.className = 'cash'; if (this.cashS !== Math.round(this.cashV)) { this.cashS = Math.round(this.cashV); this.cash.textContent = money(this.cashV); }

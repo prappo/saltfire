@@ -43,7 +43,9 @@ void main() {
     float k = uSpeed * smoothstep( 0.05, 0.4, r2 ) * 0.055;
     c = c * 0.28 + 0.24 * texture2D( tMap, uv - d * k * 0.5 ).rgb + 0.24 * texture2D( tMap, uv - d * k ).rgb + 0.24 * texture2D( tMap, uv - d * k * 1.6 ).rgb;
   }
+  #ifndef LITE
   float ca = 0.0011 * r2 * 4.0; c.r = mix( c.r, texture2D( tMap, uv + d * ca ).r, 0.7 ); c.b = mix( c.b, texture2D( tMap, uv - d * ca ).b, 0.7 );
+  #endif
   c += texture2D( tBloom, uv ).rgb * uBloom;
   if ( uUnder > 0.5 ) c = mix( c, vec3( 0.01, 0.10, 0.13 ), 0.55 );
   c = tone( c * uExp * 0.92 );
@@ -79,13 +81,15 @@ export class Post {
     // bright colours in four bytes a dot rather than eight: half the memory, and half the data to move for every frame
     this.hdr = renderer.extensions.has('EXT_color_buffer_float') ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : { type: THREE.HalfFloatType };
   }
+  /** The light way keeps no depth for mirror images, and lets the glow start from a quarter of the size. */
+  set lite(on) { if (on === this.light) return; this.light = on; this.levels = on ? 4 : 6; this.final.defines = on ? { LITE: 1 } : {}; this.final.needsUpdate = true; }
   setSize(w, h, samples = this.samples) {
     w = Math.max(2, Math.round(w)); h = Math.max(2, Math.round(h)); this.samples = samples;
     this.rt?.dispose(); this.mips.forEach((m) => m.dispose()); this.mips = [];
     this.rt = new THREE.WebGLRenderTarget(w, h, { ...this.hdr, samples, depthBuffer: true, stencilBuffer: false });
-    this.hist?.dispose(); this.rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
-    this.hist = new THREE.WebGLRenderTarget(Math.max(2, w >> 1), Math.max(2, h >> 1), { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); U.uPrev.value = this.hist.texture; this.warm = 0;
-    let mw = w, mh = h;
+    this.hist?.dispose(); if (!this.light) this.rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
+    this.hist = new THREE.WebGLRenderTarget(this.light ? 2 : Math.max(2, w >> 1), this.light ? 2 : Math.max(2, h >> 1), { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); U.uPrev.value = this.hist.texture; this.warm = 0;
+    let mw = this.light ? w >> 1 : w, mh = this.light ? h >> 1 : h;
     for (let i = 0; i < this.levels; i++) { mw = Math.max(2, mw >> 1); mh = Math.max(2, mh >> 1); this.mips.push(new THREE.WebGLRenderTarget(mw, mh, { ...this.hdr, depthBuffer: false })); }
     this.u.uRes.value.set(w, h);
   }

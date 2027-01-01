@@ -11,6 +11,7 @@ import { poi } from './world/city.js';
 import { waveAt } from './gfx/water.js';
 import { Post } from './gfx/post.js';
 import { comparesDepth } from './gfx/shade.js';
+import { Lite } from './gfx/materials.js';
 import { FX } from './gfx/fx.js';
 import { Fleet } from './entities/fleet.js';
 import { Player } from './entities/player.js';
@@ -47,18 +48,18 @@ const breathe = () => new Promise((ok) => { let hit = false; const go = () => { 
 
 /** `mp` is how many million pixels the scene is drawn with at most, so a large screen costs no more than a small one. */
 const TIER = {
-  low: { dpr: 1, mp: 0.55, msaa: 0, shadow: 1024, detail: 0.6, beams: 2, cars: 0.7, crowd: 0.55, reflect: false },
-  medium: { dpr: 1.5, mp: 1.0, msaa: 2, shadow: 2048, detail: 0.85, beams: 4, cars: 0.9, crowd: 0.8, reflect: true },
+  low: { dpr: 1, mp: 0.6, msaa: 2, shadow: 1024, detail: 0.6, beams: 2, cars: 0.6, crowd: 0.5, reflect: false, lite: true },
+  medium: { dpr: 1.5, mp: 1.0, msaa: 2, shadow: 1024, detail: 0.75, beams: 2, cars: 0.75, crowd: 0.65, reflect: false, lite: true },
   high: { dpr: 1.5, mp: 1.9, msaa: 4, shadow: 2048, detail: 1, beams: 6, cars: 1, crowd: 1, reflect: true },
   ultra: { dpr: 2, mp: 4.4, msaa: 4, shadow: 4096, detail: 1.35, beams: 6, cars: 1.1, crowd: 1.15, reflect: true },
 };
 const pace = new Pace();
 function resize() {
-  const q = TIER[G.settings.quality] || TIER.high, w = $('#ui').clientWidth || innerWidth, h = $('#ui').clientHeight || innerHeight, r = Math.min(devicePixelRatio || 1, q.dpr), R = G.renderer; if (!w || !h) return; R.setPixelRatio(r); R.setSize(w, h, false);
-  const k = Math.min(1, Math.sqrt((q.mp * 1e6) / (w * h * r * r))) * (G.settings.autoRes ? pace.k : 1); G.post.setSize(w * r * k, h * r * k, q.msaa); G.post.u.uSharp.value = smooth(1, 0.7, k); G.camera.aspect = w / h; G.camera.updateProjectionMatrix();
+  const q = TIER[G.settings.quality] || TIER.high, w = $('#ui').clientWidth || innerWidth, h = $('#ui').clientHeight || innerHeight, r = Math.min(devicePixelRatio || 1, q.dpr), R = G.renderer; if (!w || !h) return;
+  const k = Math.min(1, Math.sqrt((q.mp * 1e6) / (w * h * r * r))) * (G.settings.autoRes ? pace.k : 1); R.setPixelRatio(q.lite ? r * k : r); R.setSize(w, h, false); /* the light way leaves enlarging the picture to the screen itself, which costs nothing */ G.post.setSize(w * r * k, h * r * k, q.msaa); G.post.u.uSharp.value = q.lite ? 0 : smooth(1, 0.7, k); G.camera.aspect = w / h; G.camera.updateProjectionMatrix();
 }
 function quality() {
-  const q = TIER[G.settings.quality] || TIER.high; G.world.detail = q.detail; G.fleet.beams = q.beams; G.traffic.density = q.cars; G.peds.density = q.crowd; G.post.reflect = q.reflect; G.world.sky.shade(q.shadow); pace.fresh(true); resize();
+  const q = TIER[G.settings.quality] || TIER.high; if (Lite.on !== !!q.lite) G.world.sky.dirtyEnv = true; Lite.set(!!q.lite); G.post.lite = !!q.lite; G.world.sky.sun.shadow.lite(!!q.lite); G.world.shade = q.lite ? 0.45 : 1; G.world.detail = q.detail; G.fleet.beams = q.beams; G.traffic.density = q.cars; G.peds.density = q.crowd; G.post.reflect = q.reflect; G.world.sky.shade(q.shadow); pace.fresh(true); resize();
 }
 
 /* -------------------------------------------------------------------- the frame */
@@ -70,12 +71,12 @@ function step(dt) {
 /** Take a photograph from anywhere in one extra frame. film: { view: [from, look at], done(picture) } */
 function develop(film) {
   const C = G.camera, u = G.post.u, [a, b] = typeof film.view === 'function' ? film.view() : film.view, p = C.position.clone(), q = C.quaternion.clone(), f = C.fov, W = canvas.width, H = canvas.height, w = Math.min(W, H * 1.5), h = w / 1.5, keep = [u.uSpeed.value, u.uHurt.value, u.uUnder.value, u.uGrey.value, G.post.reflect], her = G.player.human, shown = her.visible; let img = ''; her.visible = true;
-  try { C.position.set(...a); C.lookAt(...b); C.fov = 2 * Math.atan(Math.tan((film.fov || 44) * Math.PI / 360) * H / h) * 180 / Math.PI; C.updateProjectionMatrix(); C.updateMatrixWorld(true); u.uExp.value = G.world.sky.exposure * (1 + 0.55 * (G.world.sky.night || 0)); u.uSpeed.value = u.uHurt.value = u.uUnder.value = u.uGrey.value = 0; G.post.reflect = false; G.post.render(G.scene, C); const c = document.createElement('canvas'); c.width = 270; c.height = 180; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(canvas, (W - w) / 2, (H - h) / 2, w, h, 0, 0, 270, 180); img = c.toDataURL('image/jpeg', 0.8); } catch (e) { console.warn(e); }
+  try { C.position.set(...a); C.lookAt(...b); C.fov = 2 * Math.atan(Math.tan((film.fov || 44) * Math.PI / 360) * H / h) * 180 / Math.PI; C.updateProjectionMatrix(); C.updateMatrixWorld(true); u.uExp.value = G.world.sky.exposure * (1 + 0.55 * (G.world.sky.night || 0)); u.uSpeed.value = u.uHurt.value = u.uUnder.value = u.uGrey.value = 0; G.post.reflect = false; G.renderer.shadowMap.autoUpdate = true; G.post.render(G.scene, C); const c = document.createElement('canvas'); c.width = 270; c.height = 180; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(canvas, (W - w) / 2, (H - h) / 2, w, h, 0, 0, 270, 180); img = c.toDataURL('image/jpeg', 0.8); } catch (e) { console.warn(e); }
   [u.uSpeed.value, u.uHurt.value, u.uUnder.value, u.uGrey.value, G.post.reflect] = keep; C.position.copy(p); C.quaternion.copy(q); C.fov = f; C.updateProjectionMatrix(); C.updateMatrixWorld(true); her.visible = shown; film.done(img.length > 200 ? img : '');
 }
 function draw() {
   if (G.explore?.film) develop(G.explore.film);
-  const u = G.post.u, v = G.player.veh, c = G.camera.position; G.renderer.info.reset(); u.uExp.value = G.world.sky.exposure; u.uTime.value += G.dt; u.uSpeed.value = damp(u.uSpeed.value, v && !G.cutscene && G.cam.vmode !== 3 ? smooth(24, 68, v.speed) : 0, 4, G.dt || 0.016); u.uUnder.value = c.y < waveAt(c.x, c.z) - 0.05 ? 1 : 0; G.post.render(G.scene, G.camera);
+  const u = G.post.u, v = G.player.veh, c = G.camera.position, S = G.renderer.shadowMap; G.renderer.info.reset(); S.autoUpdate = !Lite.on || pace.g > 20 || !!G.cutscene || (v ? v.speed > 3 : G.player.trip) || (odd = !odd); /* on foot, shadows drawn every other time look the same */ u.uExp.value = G.world.sky.exposure; u.uTime.value += G.dt; u.uSpeed.value = damp(u.uSpeed.value, v && !G.cutscene && G.cam.vmode !== 3 ? smooth(24, 68, v.speed) : 0, 4, G.dt || 0.016); u.uUnder.value = c.y < waveAt(c.x, c.z) - 0.05 ? 1 : 0; G.post.render(G.scene, G.camera);
 }
 /** One turn of the whole game: input, menus, simulation, interface and sound. */
 function frame(dt) {
@@ -83,7 +84,7 @@ function frame(dt) {
   if (G.started && !was && !G.menu) { if (I.pressed('pause')) { pause(); } else if (I.pressed('map')) pause('map'); if (I.pressed('photo')) { G.photo = !G.photo; G.audio.ui('shutter'); } if (I.pressed('zoomRadar')) G.ui.wide = !G.ui.wide; } if (G.paused) { I.endFrame(); return false; }
   const s = dt * G.timeScale * (G.wheelOpen ? 0.22 : 1); G.playTime += G.started ? dt : 0; step(Math.max(1e-4, s)); G.rules.update(dt); G.ui.update(dt); if (!G.started) flyover(); G.ui.show(G.started && !G.cutscene && !G.photo && !(G.menu && menus.open !== 'shop')); G.audio.update(dt); G.radio.update(dt); I.endFrame(); return true;
 }
-let stale = true, bent = 0;
+let stale = true, bent = 0, odd = false;
 function tick(t) {
   if (idle()) { pace.park(); return; } requestAnimationFrame(tick); if (document.hidden) return; const ms = pace.due(t); if (!ms) return; if (bent && t - bent > 140) { bent = 0; stale = true; resize(); } pace.touch();
   try { if (frame(clamp(ms / 1000, 0.001, 0.05)) || stale) { stale = false; draw(); if (pace.balance(ms)) resize(); } } catch (e) { if (!tick.said) { tick.said = true; console.error(e); } G.input.endFrame(); }
@@ -136,7 +137,7 @@ let menus, touch;
 
 async function boot() {
   let r; try { r = G.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'default' }); } catch { say('This browser could not start WebGL 2, which the game needs. Try a current Chrome, Edge, Firefox or Safari with hardware acceleration switched on.', 0); return; }
-  if (!Save.loadSettings() && App.tablet) { G.settings.quality = App.android ? 'low' : 'medium'; G.settings.saver = true; } // kind to a battery until told otherwise
+  Save.loadSettings(); if (App.tablet && G.settings.rev < 2) { G.settings.quality = App.android ? 'low' : 'medium'; G.settings.saver = true; G.settings.rev = 2; Save.saveSettings(); } // kind to a battery until told otherwise; once more for everybody since the light way of drawing came
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (pace.gone) return; pace.gone = true; store(); const Q = ['low', 'medium', 'high', 'ultra'], i = Q.indexOf(G.settings.quality); if (i > 0) G.settings.quality = Q[i - 1]; Save.saveSettings(); load.classList.remove('done'); document.body.append(load); say('This device ran short of memory. Starting again with simpler graphics. Your game is saved.', 0); setTimeout(() => location.reload(), i > 0 ? 1500 : 6000); });
   r.shadowMap.enabled = true; r.shadowMap.type = comparesDepth(r) ? THREE.PCFShadowMap : THREE.BasicShadowMap; r.info.autoReset = false; const scene = (G.scene = new THREE.Scene()), cam = (G.camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.25, 5200)); G.post = new Post(r);
   const T = (window.__times = []); let t0 = performance.now(), n = 0; const lap = async (label) => { const t = performance.now(); T.push([label, Math.round(t - t0)]); say(label, Math.min(1, n++ / 14) * 0.62); await breathe(); t0 = performance.now(); };

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { G, bus, ease } from '../core/ctx.js';
 import { angleDelta, clamp, damp, pick, rand, smooth } from '../core/util.js';
-import { U } from '../gfx/materials.js';
+import { U, Lite } from '../gfx/materials.js';
 import { walk, signalFor } from '../world/roads.js';
 import { clearLine, floorAt, pushCircle } from '../world/colliders.js';
 import { waveAt } from '../gfx/water.js';
@@ -40,7 +40,7 @@ export class Ped extends Actor {
   /* ---------------------------------------------------------------- frame */
 
   update(dt) {
-    const H = this.human, cam = G.camera.position, d = Math.hypot(this.x - cam.x, this.z - cam.z); this.camD = d; this.t += dt; this.mt += dt; this.cool -= dt; sph.center.set(this.x, this.y + 1, this.z); sph.radius = 1.6; this.seen = d < 160 && (d < 12 || G.fleet.frustum.intersectsSphere(sph)); H.visible = d < 135;
+    const H = this.human, cam = G.camera.position, d = Math.hypot(this.x - cam.x, this.z - cam.z); this.camD = d; this.t += dt; this.mt += dt; this.cool -= dt; sph.center.set(this.x, this.y + 1, this.z); sph.radius = 1.6; this.seen = d < 160 && (d < 12 || G.fleet.frustum.intersectsSphere(sph)); H.visible = Lite.on ? d < 100 && (this.seen || d < 26) : d < 135; H.mesh.castShadow = !Lite.on || d < 26;
     if (this.veh) { this.riding(dt); return; }
     if (H.rag) { this.down += dt; if (this.dead) { this.deadT += dt; if (d < 42) G.fx.dizzy(this); if (this.deadT > 7 && H.settled && !this.keep && !(this.cop && G.police.heat)) this.comeRound(); } else if (H.settled && this.down > 1.5) this.rise(); else if (this.down > 1.2 && waveAt(this.x, this.z) > this.y + 0.7) this.rise(); if (d < 90) H.update(dt); return; }
     this.think(dt); const calm = (this.mode === 'walk' || this.mode === 'idle') && !this.foe; this.far = calm && d > 48;

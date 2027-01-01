@@ -194,12 +194,12 @@ export function buildProps(scene, staticMat) {
 
 /** Distance culling, a slice per frame. */
 let cursor = 0; const seen = { x: 1e6, z: 0 };
-export function updateProps(cam, scale = 1, all = false) {
+export function updateProps(cam, scale = 1, all = false, shade = 1) {
   const L = props.list, jump = Math.hypot(cam.x - seen.x, cam.z - seen.z) > 22; seen.x = cam.x; seen.z = cam.z; const n = all || jump ? L.length : Math.ceil(L.length / 12);
   for (let k = 0; k < n; k++) {
     const g = L[cursor = (cursor + 1) % L.length], d = Math.hypot(g.cx - cam.x, g.cz - cam.z) - 70 + Math.max(0, cam.y - 40) * 0.3;
-    g.mesh.visible = d < g.range * scale; g.mesh.castShadow = g.shadow && d < (defs[g.type].foliage ? 260 : 90) * scale;
-    if (g.farMesh) { g.farMesh.visible = !g.mesh.visible && d < 1700; g.farMesh.castShadow = d < 420 * scale; }
+    g.mesh.visible = d < g.range * scale; g.mesh.castShadow = g.shadow && d < (defs[g.type].foliage ? 260 : 90) * scale * shade;
+    if (g.farMesh) { g.farMesh.visible = !g.mesh.visible && d < 1700; g.farMesh.castShadow = d < 420 * scale * shade; }
   }
 }
 

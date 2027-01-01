@@ -61,7 +61,8 @@ The full list is on the **Controls** page in the game. It also covers gamepads a
 
 ## Battery and speed
 
-- **Settings > Battery saver** draws 30 pictures a second instead of 60 and uses about half the power. It is already on when the game starts on a tablet for the first time, together with medium graphics.
+- **Settings > Pictures a second** is 30 or 60. Tablets start with 30, which needs the least power.
+- Low and Medium graphics use a light way of drawing made for tablets: simpler shadows, no mirror images on wet streets, and fewer things drawn far away. Tablets start with Medium.
 - The game draws next to nothing while a menu or the map is open, and stops completely in a hidden tab or when nobody has touched anything for a while.
 - **Settings > Graphics** goes from Low to Ultra. "Keep it smooth automatically" lowers the sharpness when the device is struggling.
 

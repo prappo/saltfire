@@ -1,5 +1,6 @@
 import { G } from './ctx.js';
 import { clamp } from './util.js';
+import { Lite } from '../gfx/materials.js';
 
 /**
  * How often to draw, how sharply, and when to stop altogether. Drawing as fast
@@ -14,14 +15,14 @@ export class Pace {
     const wake = () => { this.awake = performance.now(); if (this.parked) this.unpark(); }; for (const e of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'touchmove']) addEventListener(e, wake, { passive: true, capture: true }); addEventListener('focus', wake); document.addEventListener('visibilitychange', wake);
   }
   /** Forget everything measured so far: another picture quality, or back from a break. */
-  fresh(full) { if (full) this.k = this.top = 1; this.g = SIXTY; this.avg = SIXTY; this.hold = 3; this.slow = this.fast = this.tries = 0; this.last = this.prev = 0; }
+  fresh(full) { if (full) { this.k = this.top = 1; this.steady = false; } this.g = SIXTY; this.avg = SIXTY; this.hold = 3; this.slow = this.fast = this.tries = 0; this.last = this.prev = 0; }
   get quiet() { return performance.now() - this.awake; }
   /** Count a held button or stick as somebody being there. */
   touch() { const I = G.input; if (I.held.size || Math.abs(I.moveX) + Math.abs(I.moveY) + Math.abs(I.pad.rx) + Math.abs(I.pad.ry) > 0.05) this.awake = performance.now(); }
 
   /** The time one frame may take, in milliseconds. */
   gap() {
-    const P = G.player, rest = !G.started || G.paused || (this.quiet > 25000 && !G.cutscene && !P.trip && !(P.veh && P.veh.speed > 1)); return this.half || G.settings.saver || rest ? THIRTY : SIXTY;
+    const P = G.player, rest = !G.started || G.paused || (this.quiet > 25000 && !G.cutscene && !P.trip && !(P.veh && P.veh.speed > 1)); return this.half || this.steady || G.settings.saver || rest ? THIRTY : SIXTY;
   }
   /** Call on every turn of the screen. Returns the time since the last frame when the next one is due, otherwise 0. */
   due(t) {
@@ -34,7 +35,8 @@ export class Pace {
 
   /** Trade sharpness for speed, slowly and in small steps. True when the size of the picture has changed. */
   balance(ms) {
-    const g = this.g; this.avg += (Math.min(ms, 90) - this.avg) * 0.05; this.hold -= ms / 1000; if (!G.settings.autoRes || this.hold > 0) return false; const a = this.avg; this.slow = a > g * 1.23 ? this.slow + ms : 0; this.fast = a < g * 1.045 ? this.fast + ms : 0;
+    const g = this.g; this.avg += (Math.min(ms, 90) - this.avg) * 0.05; this.hold -= ms / 1000; if (!G.settings.autoRes || this.hold > 0) return false; const a = this.avg; this.slow = a > g * (Lite.on ? 1.13 : 1.23) ? this.slow + ms : 0; this.fast = a < g * 1.045 ? this.fast + ms : 0;
+    if (this.slow > 900 && Lite.on && g === SIXTY && this.k < 0.72) { this.steady = true; this.k = this.top = 1; this.slow = this.tries = 0; this.hold = 2; return true; } // an even 30 is smoother to look at than an uneven 45
     if (this.slow > 900 && this.k > 0.5) {
       this.slow = 0; if (!this.tries) { this.before = a; this.was = this.k; }
       if (this.tries > 1 && a > this.before * 0.95) { this.k = this.top = this.was; this.tries = 0; this.hold = 45; if (Math.abs(a - THIRTY) < 1.8) this.half = true; return true; } // fewer pixels have not helped, so pixels are not the trouble
